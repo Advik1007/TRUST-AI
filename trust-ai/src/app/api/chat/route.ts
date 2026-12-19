@@ -16,7 +16,20 @@ function isChatMessage(value: unknown): value is ChatMessage {
   );
 }
 
+function searchQuery(messages: ChatMessage[]) {
+  return messages
+    .filter((message) => message.role === "user")
+    .slice(-3)
+    .map((message) => message.content.trim())
+    .join("\n");
+}
+
 export async function POST(request: Request) {
+  const length = Number(request.headers.get("content-length") ?? "0");
+  if (length > 32_000) {
+    return Response.json({ error: "That conversation is too large." }, { status: 413 });
+  }
+
   let payload: unknown;
 
   try {
@@ -34,7 +47,7 @@ export async function POST(request: Request) {
 
   if (
     messages.length === 0 ||
-    messages.length > 40 ||
+    messages.length > 80 ||
     !messages.every(isChatMessage)
   ) {
     return Response.json(
@@ -43,38 +56,42 @@ export async function POST(request: Request) {
     );
   }
 
-  const brain = askPytorchBrain(messages);
+  const recent = messages.slice(-24);
+  const brain = askPytorchBrain(recent);
   if (brain.knows && brain.reply) {
-    return Response.json({ reply: brain.reply, category: brain.category });
+    return Response.json({
+      reply: brain.reply,
+      category: brain.category,
+      source: "local",
+    });
   }
 
-  const latestQuestion = [...messages]
-    .reverse()
-    .find((message) => message.role === "user")!.content;
-
   try {
-    const sources = await searchWithLangSearch(latestQuestion);
+    const sources = await searchWithLangSearch(searchQuery(recent));
     return Response.json({
       reply: formatLangSearchReply(sources),
       category: brain.category,
+      source: "search",
     });
   } catch (error) {
     console.error(
       "LangSearch failed:",
       error instanceof Error ? error.message : "Unknown error",
     );
-    const fallback = createReply(messages);
-    if (
-      fallback !==
-      "I can help make that concrete. Tell me the outcome you want and any constraints that matter, and I’ll suggest a clear next step."
-    ) {
-      return Response.json({ reply: fallback, category: brain.category });
+    const fallback = createReply(recent);
+    if (/\bvasco da gama\b/i.test(searchQuery(recent))) {
+      return Response.json({
+        reply: `${fallback}\n\nSearch was unavailable, so this is a local summary.`,
+        category: brain.category,
+        source: "local-fallback",
+      });
     }
 
     return Response.json({
       reply:
         "I couldn’t reach search for a reliable answer just now. Please try that question again in a moment.",
       category: brain.category,
+      source: "search-unavailable",
     });
   }
 }

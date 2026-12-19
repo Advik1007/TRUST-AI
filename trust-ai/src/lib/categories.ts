@@ -1,4 +1,8 @@
-import type { ChatMessage } from "./conversation";
+import {
+  isOpenStudyFlow,
+  isStudyRequest,
+  type ChatMessage,
+} from "./conversation";
 
 export const MESSAGE_CATEGORIES = [
   "greeting",
@@ -26,21 +30,13 @@ export const MESSAGE_CATEGORIES = [
 
 export type MessageCategory = (typeof MESSAGE_CATEGORIES)[number];
 
-const STUDY_REQUEST =
-  /\b(?:study|revise|revision|prepare|plan)\b[\s\S]*\bscience\b|\bscience\b[\s\S]*\b(?:study|revise|revision|prepare|plan)\b/i;
-
 export function classifyMessage(
   text: string,
   messages: ChatMessage[] = [],
 ): MessageCategory {
   const value = text.trim().toLowerCase();
 
-  if (
-    messages
-      .filter((message) => message.role === "user")
-      .some((message) => STUDY_REQUEST.test(message.content)) ||
-    STUDY_REQUEST.test(text)
-  ) {
+  if (isStudyRequest(text) || isOpenStudyFlow(messages)) {
     return "study_plan";
   }
 
@@ -74,7 +70,7 @@ export function classifyMessage(
   ) {
     return "planning";
   }
-  if (/\b(?:decide|choose|compare|which should)\b/.test(value)) {
+  if (/\b(?:decide|choose|which should)\b/.test(value)) {
     return "decision";
   }
   if (/\b(?:brainstorm|ideas?|suggestions?)\b/.test(value)) {

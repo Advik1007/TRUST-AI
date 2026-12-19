@@ -3,15 +3,43 @@ export type ChatMessage = {
   content: string;
 };
 
-const STUDY_QUESTIONS =
+export const STUDY_QUESTIONS =
   "Before I build the schedule, I need four details:\n\n" +
   "1. What class or grade are you in?\n" +
   "2. Which science chapters or topics should the plan cover?\n" +
   "3. How many hours do you actually have?\n" +
   "4. Which exam or board are you preparing for?";
 
-const STUDY_REQUEST =
+export const STUDY_REQUEST =
   /\b(?:study|revise|revision|prepare|plan)\b[\s\S]*\bscience\b|\bscience\b[\s\S]*\b(?:study|revise|revision|prepare|plan)\b/i;
+
+const WORD_HOURS: Record<string, number> = {
+  one: 1,
+  two: 2,
+  three: 3,
+  four: 4,
+  five: 5,
+  six: 6,
+  seven: 7,
+  eight: 8,
+  nine: 9,
+  ten: 10,
+};
+
+const WORD_GRADES: Record<string, string> = {
+  first: "1",
+  second: "2",
+  third: "3",
+  fourth: "4",
+  fifth: "5",
+  sixth: "6",
+  seventh: "7",
+  eighth: "8",
+  ninth: "9",
+  tenth: "10",
+  eleventh: "11",
+  twelfth: "12",
+};
 
 type StudyDetails = {
   grade?: string;
@@ -20,31 +48,28 @@ type StudyDetails = {
   exam?: string;
 };
 
-function isStudyConversation(messages: ChatMessage[]) {
-  return messages
-    .filter((message) => message.role === "user")
-    .some((message) => STUDY_REQUEST.test(message.content));
+export function isStudyRequest(text: string) {
+  return STUDY_REQUEST.test(text);
 }
 
-export function shouldUseGoogleSearch(messages: ChatMessage[]) {
-  if (isStudyConversation(messages)) return false;
+export function studyPlanDelivered(messages: ChatMessage[]) {
+  return messages.some(
+    (message) =>
+      message.role === "assistant" &&
+      message.content.startsWith("Here’s a focused"),
+  );
+}
 
-  const latest = messages.filter((message) => message.role === "user").at(-1);
-  if (!latest) return false;
-
-  const text = latest.content.trim().toLowerCase();
-  const localOnly =
-    /^(?:hi|hello|hey|hiya|good (?:morning|afternoon|evening))[!. ]*$/.test(text) ||
-    /\b(?:who are you|what are you|what can you do|capabilities|thank you|thanks|thx|how are you)\b/.test(
-      text,
-    ) ||
-    /\b(?:plan|organize|schedule|write|draft|rewrite|reply|decide|choose|compare|brainstorm|ideas?|suggestions?|tasks?|to-?do|overwhelmed|productive|productivity|prioriti[sz]e)\b/.test(
-      text,
-    );
-
-  if (localOnly) return false;
-
-  return text.length > 1;
+export function isOpenStudyFlow(messages: ChatMessage[]) {
+  const asked = messages.some(
+    (message) =>
+      message.role === "assistant" &&
+      message.content.startsWith("Before I build the schedule"),
+  );
+  const requested = messages.some(
+    (message) => message.role === "user" && isStudyRequest(message.content),
+  );
+  return requested && !studyPlanDelivered(messages) && (asked || requested);
 }
 
 function clean(value: string) {
@@ -54,31 +79,72 @@ function clean(value: string) {
     .trim();
 }
 
+function sanitizeLabel(value: string, fallback: string) {
+  const cleaned = clean(value)
+    .replace(/[^a-zA-Z0-9 ,/&+-]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 80);
+
+  if (
+    !cleaned ||
+    /gemini|api[_ ]?key|offline|unk\b/i.test(cleaned)
+  ) {
+    return fallback;
+  }
+
+  return cleaned;
+}
+
 function collectStudyDetails(messages: ChatMessage[]): StudyDetails {
   const answers = messages
     .filter((message) => message.role === "user")
     .map((message) => message.content)
     .join("\n");
+  const lower = answers.toLowerCase();
 
   const grade =
     answers.match(
       /\b(?:class|grade|year)\s*(?:is|:|-)?\s*([0-9]{1,2}|[a-z]+(?:\s+[a-z]+)?)/i,
     )?.[1] ??
-    answers.match(/\b([0-9]{1,2})(?:st|nd|rd|th)\s+(?:class|grade|year)?\b/i)?.[1];
+    answers.match(/\b([0-9]{1,2})(?:st|nd|rd|th)\s+(?:class|grade|year)?\b/i)?.[1] ??
+    Object.entries(WORD_GRADES).find(([word]) =>
+      new RegExp(`\\b${word}\\b`, "i").test(lower),
+    )?.[1] ??
+    answers.match(/^\s*([0-9]{1,2})\s*$/m)?.[1];
 
-  const topics = answers.match(
-    /\b(?:chapters?|topics?|units?)\s*(?:are|is|:|-)?\s*([^\n.]+?)(?=,\s*(?:for\s+)?(?:[0-9]+(?:\.[0-9]+)?\s*(?:hours?|hrs?)|(?:cbse|icse|igcse|gcse|ib|state board|exam|board)\b)|$)/i,
-  )?.[1];
+  const topics =
+    answers.match(
+      /\b(?:chapters?|topics?|units?)\s*(?:are|is|:|-)?\s*([^\n.]+?)(?=,\s*(?:for\s+)?(?:[0-9]+(?:\.[0-9]+)?\s*(?:hours?|hrs?)|(?:cbse|icse|igcse|gcse|ib|state board|exam|board)\b)|$)/i,
+    )?.[1] ??
+    answers
+      .split("\n")
+      .map((line) => line.trim())
+      .find(
+        (line) =>
+          line.length > 2 &&
+          !/^(?:class|grade|year)?\s*[0-9]{1,2}$/i.test(line) &&
+          !/\b(?:hours?|hrs?|cbse|icse|board|exam)\b/i.test(line) &&
+          !isStudyRequest(line),
+      );
 
-  const hoursMatch = answers.match(/\b([0-9]+(?:\.[0-9]+)?)\s*(?:hours?|hrs?)\b/i);
+  const hoursMatch =
+    answers.match(/\b([0-9]+(?:\.[0-9]+)?)\s*(?:hours?|hrs?)\b/i) ??
+    answers.match(
+      /\b(one|two|three|four|five|six|seven|eight|nine|ten)\s+(?:hours?|hrs?)\b/i,
+    );
+  const hours = hoursMatch
+    ? Number(hoursMatch[1]) || WORD_HOURS[hoursMatch[1].toLowerCase()]
+    : undefined;
+
   const exam = answers.match(
     /\b(cbse|icse|igcse|gcse|ib|state board|[a-z][a-z ]{1,24}(?:exam|board))\b/i,
   )?.[1];
 
   return {
-    grade: grade ? clean(grade) : undefined,
+    grade: grade ? clean(String(grade)) : undefined,
     topics: topics ? clean(topics) : undefined,
-    hours: hoursMatch ? Number(hoursMatch[1]) : undefined,
+    hours,
     exam: exam ? clean(exam) : undefined,
   };
 }
@@ -102,44 +168,47 @@ function formatClock(totalMinutes: number) {
 }
 
 function makeStudyPlan(details: Required<StudyDetails>) {
-  const totalMinutes = Math.max(120, Math.min(details.hours * 60, 10 * 60));
+  const hours = Math.max(1, Math.min(details.hours, 10));
+  const totalMinutes = hours * 60;
   const start = 9 * 60;
+  const endLimit = start + totalMinutes;
   const blocks: string[] = [];
   let cursor = start;
-  let studyMinutes = 0;
   let block = 1;
+  const topics = sanitizeLabel(details.topics, "the chosen science topics");
+  const grade = sanitizeLabel(details.grade, "your");
+  const exam = sanitizeLabel(details.exam, "your exam");
 
-  while (studyMinutes < totalMinutes) {
-    const duration = Math.min(50, totalMinutes - studyMinutes);
-    const end = cursor + duration;
+  while (cursor < endLimit) {
+    const remaining = endLimit - cursor;
+    const duration = Math.min(50, remaining);
     const focus =
       block % 3 === 1
-        ? `Learn and annotate ${details.topics}`
+        ? `Learn and annotate ${topics}`
         : block % 3 === 2
           ? "Close the notes and recall the key ideas"
           : "Solve exam-style questions and review mistakes";
 
-    blocks.push(
-      `- **${formatClock(cursor)}–${formatClock(end)}** — ${focus}`,
-    );
-    cursor = end;
-    studyMinutes += duration;
+    blocks.push(`${formatClock(cursor)}–${formatClock(cursor + duration)} — ${focus}`);
+    cursor += duration;
 
-    if (studyMinutes < totalMinutes) {
-      const breakMinutes = block % 3 === 0 ? 30 : 10;
-      blocks.push(
-        `- **${formatClock(cursor)}–${formatClock(cursor + breakMinutes)}** — ${breakMinutes === 30 ? "Meal and screen-free reset" : "Short break"}`,
-      );
-      cursor += breakMinutes;
+    if (cursor < endLimit) {
+      const breakMinutes = Math.min(block % 3 === 0 ? 20 : 10, endLimit - cursor);
+      if (breakMinutes > 0) {
+        blocks.push(
+          `${formatClock(cursor)}–${formatClock(cursor + breakMinutes)} — ${breakMinutes >= 20 ? "Meal and screen-free reset" : "Short break"}`,
+        );
+        cursor += breakMinutes;
+      }
     }
 
     block += 1;
   }
 
   return (
-    `Here’s a focused ${details.hours}-hour plan for ${details.exam}, set at the right level for class ${details.grade}:\n\n` +
+    `Here’s a focused ${hours}-hour plan for ${exam}, set at the right level for class ${grade}:\n\n` +
     `${blocks.join("\n")}\n\n` +
-    "**Finish:** spend five minutes listing what still feels uncertain. That becomes the first task in your next session."
+    "Finish: spend five minutes listing what still feels uncertain. That becomes the first task in your next session."
   );
 }
 
@@ -173,6 +242,10 @@ function localReply(message: string) {
     );
   }
 
+  if (/\bgmail\b/.test(text) || /\b(?:calendar|google tasks?)\b/.test(text)) {
+    return "Gmail, Calendar, and Tasks connectors are planned. For now I can help you draft the message, agenda, or task list here.";
+  }
+
   if (
     /\b(?:plan|organize|schedule)\b/.test(text) &&
     /\b(?:day|week|time|routine)\b/.test(text)
@@ -184,7 +257,7 @@ function localReply(message: string) {
     return "I can shape the wording. Who is it for, what should it achieve, and should the tone be warm, direct, formal, or casual?";
   }
 
-  if (/\b(?:decide|choose|compare|which should)\b/.test(text)) {
+  if (/\b(?:decide|choose|which should)\b/.test(text)) {
     return "Let’s compare the options clearly. Share the choices, your top two priorities, and any deal-breaker.";
   }
 
@@ -200,10 +273,6 @@ function localReply(message: string) {
     return "Start with the full list and the deadline that matters most. I’ll separate what is urgent, important, quick, and safe to postpone.";
   }
 
-  if (/\b(?:explain|understand|learn|how does|what is|why does)\b/.test(text)) {
-    return "I can break it down clearly. Tell me the topic and whether you want a quick overview, a step-by-step explanation, or a practical example.";
-  }
-
   return "I can help make that concrete. Tell me the outcome you want and any constraints that matter, and I’ll suggest a clear next step.";
 }
 
@@ -213,7 +282,7 @@ export function createReply(messages: ChatMessage[]) {
     return "What would you like to work on?";
   }
 
-  if (isStudyConversation(messages)) {
+  if (isOpenStudyFlow(messages) || isStudyRequest(latest.content)) {
     const assistantAlreadyAsked = messages.some(
       (message) =>
         message.role === "assistant" &&

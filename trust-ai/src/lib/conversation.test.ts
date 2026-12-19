@@ -105,6 +105,67 @@ test("study conversation becomes a timed plan after answers", () => {
 
   assert.match(reply, /focused 4-hour plan/i);
   assert.match(reply, /9:00 AM–9:50 AM/);
+  assert.match(reply, /1:00 PM/);
+  assert.equal(reply.includes("**"), false);
   assert.match(reply, /CBSE/i);
   assertClean(reply, messages.at(-1)!.content);
+});
+
+test("thanks after a finished study plan is not treated as another plan", () => {
+  const messages: ChatMessage[] = [
+    {
+      role: "user",
+      content: "I want to study science all day. Make a plan.",
+    },
+    {
+      role: "assistant",
+      content:
+        "Before I build the schedule, I need four details:\n\n" +
+        "1. What class or grade are you in?\n" +
+        "2. Which science chapters or topics should the plan cover?\n" +
+        "3. How many hours do you actually have?\n" +
+        "4. Which exam or board are you preparing for?",
+    },
+    {
+      role: "user",
+      content:
+        "Class 9, chapters Motion and Force, 4 hours, CBSE board exam.",
+    },
+    {
+      role: "assistant",
+      content:
+        "Here’s a focused 4-hour plan for CBSE, set at the right level for class 9:\n\n9:00 AM–9:50 AM — Learn and annotate Motion and Force",
+    },
+    { role: "user", content: "Thanks" },
+  ];
+
+  const reply = createReply(messages);
+  assert.equal(classifyMessage("Thanks", messages), "thanks");
+  assert.equal(reply, "You’re welcome. What should we tackle next?");
+});
+
+test("newline study answers still produce a plan", () => {
+  const messages: ChatMessage[] = [
+    {
+      role: "user",
+      content: "I want to study science all day. Make a plan.",
+    },
+    {
+      role: "assistant",
+      content:
+        "Before I build the schedule, I need four details:\n\n" +
+        "1. What class or grade are you in?\n" +
+        "2. Which science chapters or topics should the plan cover?\n" +
+        "3. How many hours do you actually have?\n" +
+        "4. Which exam or board are you preparing for?",
+    },
+    {
+      role: "user",
+      content: "9\nMotion and Force\n4 hours\nCBSE",
+    },
+  ];
+
+  const reply = createReply(messages);
+  assert.match(reply, /focused 4-hour plan/i);
+  assert.match(reply, /Motion and Force/);
 });

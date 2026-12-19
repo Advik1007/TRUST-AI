@@ -54,7 +54,9 @@ export default function Home() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          messages: nextMessages.map(({ role, content }) => ({ role, content })),
+          messages: nextMessages
+            .slice(-24)
+            .map(({ role, content }) => ({ role, content })),
         }),
       });
 
@@ -95,7 +97,7 @@ export default function Home() {
         </div>
         <div className="status">
           <span aria-hidden="true" />
-          Local conversation
+          Ready
         </div>
       </header>
 
@@ -117,7 +119,7 @@ export default function Home() {
               knows; otherwise LangSearch looks it up and links the sources.
             </p>
             <p>
-              Gemini stays reserved for Gmail, Calendar, and Tasks.
+              Gmail, Calendar, and Tasks connectors are planned.
             </p>
           </div>
         </aside>
