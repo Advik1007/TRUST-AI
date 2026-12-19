@@ -52,7 +52,11 @@ export async function POST(request: Request) {
       return Response.json({
         reply: await answerWithGoogleSearch(latestQuestion),
       });
-    } catch {
+    } catch (error) {
+      console.error(
+        "Google Search grounding failed:",
+        error instanceof Error ? error.message : "Unknown error",
+      );
       return Response.json({
         reply:
           "I couldn’t reach Google Search for a reliable answer just now. Please try that question again in a moment.",
