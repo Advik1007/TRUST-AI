@@ -53,8 +53,10 @@ export async function POST(request: Request) {
         reply: await answerWithGoogleSearch(latestQuestion),
       });
     } catch {
-      // Local conversation remains available when retrieval is not configured
-      // or temporarily unavailable.
+      return Response.json({
+        reply:
+          "I couldn’t reach Google Search for a reliable answer just now. Please try that question again in a moment.",
+      });
     }
   }
 

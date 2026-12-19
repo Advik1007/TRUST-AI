@@ -44,10 +44,7 @@ export function shouldUseGoogleSearch(messages: ChatMessage[]) {
 
   if (localOnly) return false;
 
-  return (
-    text.endsWith("?") ||
-    /\b(?:explain|tell me about|who|what|when|where|why|how)\b/.test(text)
-  );
+  return text.length > 1;
 }
 
 function clean(value: string) {

@@ -56,6 +56,14 @@ test("general knowledge routes to Google Search with a local fallback", () => {
   assertClean(reply, input);
 });
 
+test("unmatched substantive requests route to Google Search", () => {
+  const messages: ChatMessage[] = [
+    { role: "user", content: "Vasco da Gama route to India" },
+  ];
+
+  assert.equal(shouldUseGoogleSearch(messages), true);
+});
+
 test("vague all-day science request asks all four questions first", () => {
   const input = "I want to study science all day. Make a plan.";
   const reply = createReply([{ role: "user", content: input }]);
