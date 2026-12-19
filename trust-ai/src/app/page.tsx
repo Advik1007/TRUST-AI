@@ -113,12 +113,11 @@ export default function Home() {
           <div className="architecture-note">
             <p className="note-title">How Trust 1.0 works</p>
             <p>
-              Conversation stays local; Google Search grounds general
-              knowledge. PyTorch becomes the long-term brain once it can talk
-              naturally.
+              Each message is sorted into a category. PyTorch answers when it
+              knows; otherwise LangSearch looks it up and links the sources.
             </p>
             <p>
-              Gemini is reserved for Google Search, Gmail, Calendar, and Tasks.
+              Gemini stays reserved for Gmail, Calendar, and Tasks.
             </p>
           </div>
         </aside>

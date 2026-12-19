@@ -15,7 +15,7 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   title: "Trust AI · Trust 1.0",
   description:
-    "A local-first personal assistant for clear study plans and practical next steps.",
+    "An all-rounder assistant for questions, writing, study plans, and practical next steps.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

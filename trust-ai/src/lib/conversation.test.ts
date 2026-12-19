@@ -1,11 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import {
-  createReply,
-  shouldUseGoogleSearch,
-  type ChatMessage,
-} from "./conversation";
+import { classifyMessage, MESSAGE_CATEGORIES } from "./categories";
+import { createReply, type ChatMessage } from "./conversation";
+import { askPytorchBrain } from "./pytorch-brain";
 
 const forbiddenPhrases = [
   "add gemini_api_key",
@@ -29,6 +27,8 @@ test("hello receives a natural local reply", () => {
   const input = "hello";
   const reply = createReply([{ role: "user", content: input }]);
 
+  assert.equal(classifyMessage(input), "greeting");
+  assert.equal(askPytorchBrain([{ role: "user", content: input }]).knows, true);
   assert.equal(reply, "Hey — I’m Trust AI. What would you like to get done?");
   assertClean(reply, input);
 });
@@ -37,37 +37,37 @@ test("all-rounder writing requests follow a useful local path", () => {
   const input = "Can you help me write a difficult email?";
   const reply = createReply([{ role: "user", content: input }]);
 
+  assert.equal(classifyMessage(input), "writing");
   assert.match(reply, /Who is it for/);
   assert.match(reply, /tone/i);
   assertClean(reply, input);
 });
 
-test("general knowledge routes to Google Search with a local fallback", () => {
+test("general knowledge is classified and left for search when PyTorch does not know", () => {
   const input = "explain me vasco da gama how he came to india";
   const messages: ChatMessage[] = [{ role: "user", content: input }];
-  const reply = createReply(messages);
+  const brain = askPytorchBrain(messages);
 
-  assert.equal(shouldUseGoogleSearch(messages), true);
-  assert.match(reply, /1498/);
-  assert.match(reply, /Cape of Good Hope/);
-  assert.match(reply, /Calicut/);
-  assert.ok(!reply.toLowerCase().includes("google"));
-  assert.ok(!reply.toLowerCase().includes("gemini"));
-  assertClean(reply, input);
+  assert.ok(MESSAGE_CATEGORIES.length >= 10 && MESSAGE_CATEGORIES.length <= 21);
+  assert.equal(brain.category, "history");
+  assert.equal(brain.knows, false);
 });
 
-test("unmatched substantive requests route to Google Search", () => {
+test("unmatched substantive requests are treated as searchable", () => {
   const messages: ChatMessage[] = [
     { role: "user", content: "Vasco da Gama route to India" },
   ];
+  const brain = askPytorchBrain(messages);
 
-  assert.equal(shouldUseGoogleSearch(messages), true);
+  assert.equal(brain.knows, false);
+  assert.ok(["history", "question", "general"].includes(brain.category));
 });
 
 test("vague all-day science request asks all four questions first", () => {
   const input = "I want to study science all day. Make a plan.";
   const reply = createReply([{ role: "user", content: input }]);
 
+  assert.equal(classifyMessage(input), "study_plan");
   assert.equal(
     reply,
     "Before I build the schedule, I need four details:\n\n" +

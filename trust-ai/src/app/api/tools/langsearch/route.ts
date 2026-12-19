@@ -1,4 +1,7 @@
-import { answerWithGoogleSearch } from "@/lib/google-search";
+import {
+  formatLangSearchReply,
+  searchWithLangSearch,
+} from "@/lib/langsearch";
 
 export async function POST(request: Request) {
   let query = "";
@@ -18,10 +21,14 @@ export async function POST(request: Request) {
   }
 
   try {
-    return Response.json({ reply: await answerWithGoogleSearch(query) });
+    const sources = await searchWithLangSearch(query);
+    return Response.json({
+      reply: formatLangSearchReply(sources),
+      sources,
+    });
   } catch {
     return Response.json(
-      { error: "General knowledge search is unavailable right now." },
+      { error: "Search is unavailable right now." },
       { status: 503 },
     );
   }

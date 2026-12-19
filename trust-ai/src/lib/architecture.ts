@@ -10,11 +10,11 @@ export const TRUST_ARCHITECTURE = {
       "Use only after it can sustain natural conversation and pass response evaluations.",
   },
   generalKnowledge: {
-    provider: "Google Search grounding",
+    provider: "LangSearch",
     secret: "GOOGLE_SEARCH_API",
   },
   gemini: {
     role: "google-tools-only",
-    allowedTools: ["google-search", "gmail", "google-calendar", "google-tasks"],
+    allowedTools: ["gmail", "google-calendar", "google-tasks"],
   },
 } as const;

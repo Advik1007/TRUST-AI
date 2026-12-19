@@ -1,9 +1,9 @@
+import { createReply, type ChatMessage } from "@/lib/conversation";
+import { askPytorchBrain } from "@/lib/pytorch-brain";
 import {
-  createReply,
-  shouldUseGoogleSearch,
-  type ChatMessage,
-} from "@/lib/conversation";
-import { answerWithGoogleSearch } from "@/lib/google-search";
+  formatLangSearchReply,
+  searchWithLangSearch,
+} from "@/lib/langsearch";
 
 function isChatMessage(value: unknown): value is ChatMessage {
   if (!value || typeof value !== "object") return false;
@@ -43,26 +43,38 @@ export async function POST(request: Request) {
     );
   }
 
-  if (shouldUseGoogleSearch(messages)) {
-    const latestQuestion = [...messages]
-      .reverse()
-      .find((message) => message.role === "user")!.content;
-
-    try {
-      return Response.json({
-        reply: await answerWithGoogleSearch(latestQuestion),
-      });
-    } catch (error) {
-      console.error(
-        "Google Search grounding failed:",
-        error instanceof Error ? error.message : "Unknown error",
-      );
-      return Response.json({
-        reply:
-          "I couldn’t reach Google Search for a reliable answer just now. Please try that question again in a moment.",
-      });
-    }
+  const brain = askPytorchBrain(messages);
+  if (brain.knows && brain.reply) {
+    return Response.json({ reply: brain.reply, category: brain.category });
   }
 
-  return Response.json({ reply: createReply(messages) });
+  const latestQuestion = [...messages]
+    .reverse()
+    .find((message) => message.role === "user")!.content;
+
+  try {
+    const sources = await searchWithLangSearch(latestQuestion);
+    return Response.json({
+      reply: formatLangSearchReply(sources),
+      category: brain.category,
+    });
+  } catch (error) {
+    console.error(
+      "LangSearch failed:",
+      error instanceof Error ? error.message : "Unknown error",
+    );
+    const fallback = createReply(messages);
+    if (
+      fallback !==
+      "I can help make that concrete. Tell me the outcome you want and any constraints that matter, and I’ll suggest a clear next step."
+    ) {
+      return Response.json({ reply: fallback, category: brain.category });
+    }
+
+    return Response.json({
+      reply:
+        "I couldn’t reach search for a reliable answer just now. Please try that question again in a moment.",
+      category: brain.category,
+    });
+  }
 }
