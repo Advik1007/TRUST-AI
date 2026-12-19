@@ -26,7 +26,7 @@ function isStudyConversation(messages: ChatMessage[]) {
     .some((message) => STUDY_REQUEST.test(message.content));
 }
 
-export function shouldUseLangSearch(messages: ChatMessage[]) {
+export function shouldUseGoogleSearch(messages: ChatMessage[]) {
   if (isStudyConversation(messages)) return false;
 
   const latest = messages.filter((message) => message.role === "user").at(-1);

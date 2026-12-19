@@ -113,7 +113,7 @@ export default function Home() {
           <div className="architecture-note">
             <p className="note-title">How Trust 1.0 works</p>
             <p>
-              Conversation stays local; LangSearch supplies sources for general
+              Conversation stays local; Google Search grounds general
               knowledge. PyTorch becomes the long-term brain once it can talk
               naturally.
             </p>

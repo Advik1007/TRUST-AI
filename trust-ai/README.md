@@ -8,8 +8,8 @@ planning, study, organizing work, brainstorming, and decisions.
 
 - Everyday conversation is deterministic and local. It does not need a model
   key and does not send chat messages to Gemini.
-- General knowledge questions use LangSearch retrieval and return source links.
-  The server reads its LangSearch token from `GOOGLE_SEARCH_API`.
+- General knowledge questions use Google Search grounding and return source
+  links. The server reads its key from `GOOGLE_SEARCH_API`.
 - A PyTorch system is the planned long-term brain. It stays out of the reply
   path until it can hold a natural conversation and pass response evaluations.
 - Gemini is restricted to Google Search, Gmail, Google Calendar, and Google

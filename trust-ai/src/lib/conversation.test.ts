@@ -3,7 +3,7 @@ import test from "node:test";
 
 import {
   createReply,
-  shouldUseLangSearch,
+  shouldUseGoogleSearch,
   type ChatMessage,
 } from "./conversation";
 
@@ -42,12 +42,12 @@ test("all-rounder writing requests follow a useful local path", () => {
   assertClean(reply, input);
 });
 
-test("general knowledge routes to LangSearch with a local fallback", () => {
+test("general knowledge routes to Google Search with a local fallback", () => {
   const input = "explain me vasco da gama how he came to india";
   const messages: ChatMessage[] = [{ role: "user", content: input }];
   const reply = createReply(messages);
 
-  assert.equal(shouldUseLangSearch(messages), true);
+  assert.equal(shouldUseGoogleSearch(messages), true);
   assert.match(reply, /1498/);
   assert.match(reply, /Cape of Good Hope/);
   assert.match(reply, /Calicut/);

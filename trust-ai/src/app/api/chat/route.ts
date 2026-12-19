@@ -1,12 +1,9 @@
 import {
   createReply,
-  shouldUseLangSearch,
+  shouldUseGoogleSearch,
   type ChatMessage,
 } from "@/lib/conversation";
-import {
-  formatKnowledgeReply,
-  searchGeneralKnowledge,
-} from "@/lib/langsearch";
+import { answerWithGoogleSearch } from "@/lib/google-search";
 
 function isChatMessage(value: unknown): value is ChatMessage {
   if (!value || typeof value !== "object") return false;
@@ -46,14 +43,15 @@ export async function POST(request: Request) {
     );
   }
 
-  if (shouldUseLangSearch(messages)) {
+  if (shouldUseGoogleSearch(messages)) {
     const latestQuestion = [...messages]
       .reverse()
       .find((message) => message.role === "user")!.content;
 
     try {
-      const sources = await searchGeneralKnowledge(latestQuestion);
-      return Response.json({ reply: formatKnowledgeReply(sources) });
+      return Response.json({
+        reply: await answerWithGoogleSearch(latestQuestion),
+      });
     } catch {
       // Local conversation remains available when retrieval is not configured
       // or temporarily unavailable.
