@@ -4,8 +4,8 @@ A dark, local-first chat experience built with Next.js App Router, TypeScript,
 and Tailwind CSS. Trust AI is an all-rounder for everyday questions, writing,
 planning, study, organizing work, brainstorming, and decisions.
 
-Chats and settings, including voice, stay in the browser. Click sounds and
-spoken replies can be turned off in Settings. The sidebar lists Trust AI
+Chats and settings stay in the browser. Click sounds can be turned off in
+Settings. The sidebar lists Trust AI
 agents for chat, study, writing, planning, decisions, ideas, tasks, search,
 and the planned Gmail, Calendar, and Google Tasks connectors.
 

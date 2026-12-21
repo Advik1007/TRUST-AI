@@ -22,7 +22,7 @@ import {
   type StoredMessage,
 } from "@/lib/chat-store";
 import { TRUST_AGENTS, type TrustAgent } from "@/lib/agents";
-import { playClickSound, speakReply, stopSpeaking } from "@/lib/voice";
+import { playClickSound } from "@/lib/voice";
 
 const WELCOME =
   "Hi — I’m Trust AI. Bring me a question, plan, draft, decision, or anything you want to make clearer.";
@@ -85,7 +85,6 @@ export function TrustChat() {
   }
 
   function startNewChat() {
-    stopSpeaking();
     setInput("");
     setActiveAgentId(null);
     setRenamingId(null);
@@ -94,7 +93,6 @@ export function TrustChat() {
   }
 
   function chooseAgent(agent: TrustAgent) {
-    stopSpeaking();
     setActiveAgentId(agent.id);
     setInput(agent.prompt);
     setRenamingId(null);
@@ -104,7 +102,6 @@ export function TrustChat() {
   }
 
   function openChat(chatId: string) {
-    stopSpeaking();
     setRenamingId(null);
     setSidebarOpen(false);
     writeChatStore((current) => ({ ...current, activeChatId: chatId }));
@@ -122,7 +119,6 @@ export function TrustChat() {
   }
 
   function removeChat(chatId: string) {
-    stopSpeaking();
     writeChatStore((current) => deleteChat(current, chatId));
     if (renamingId === chatId) setRenamingId(null);
   }
@@ -191,9 +187,6 @@ export function TrustChat() {
         });
       });
 
-      if (voiceEnabled) {
-        speakReply(reply);
-      }
     } catch {
       const fallback =
         "Something interrupted that request. Your message is still here, so you can try sending it again.";
@@ -208,9 +201,6 @@ export function TrustChat() {
           ],
         });
       });
-      if (voiceEnabled) {
-        speakReply(fallback);
-      }
     } finally {
       setSending(false);
     }
@@ -444,8 +434,8 @@ export function TrustChat() {
 
             <label className="setting-row">
               <span>
-                <strong>Voice</strong>
-                <small>Play a click sound and read replies aloud.</small>
+                <strong>Click sounds</strong>
+                <small>Play a short click when you tap a control.</small>
               </span>
               <input
                 type="checkbox"
@@ -453,7 +443,6 @@ export function TrustChat() {
                 onChange={(event) => {
                   const voiceEnabled = event.target.checked;
                   if (voiceEnabled) playClickSound();
-                  else stopSpeaking();
                   writeChatStore((current) => ({
                     ...current,
                     settings: { ...current.settings, voiceEnabled },
@@ -486,7 +475,6 @@ export function TrustChat() {
               className="danger"
               onClick={() =>
                 withClick(() => {
-                  stopSpeaking();
                   writeChatStore((current) => ({
                     ...current,
                     activeChatId: null,
